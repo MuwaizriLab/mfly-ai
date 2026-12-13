@@ -1,4 +1,5 @@
 # ينسخ رحلات مطار الكويت كل 15 دقيقة لفرع data، والتطبيق mFLY يقرأها من هناك
+# جدول GitHub ما يضمن يشتغل، فكل تشغيل ينتظر ويشغّل اللي بعده بنفسه (job: next)
 name: flights
 on:
   schedule:
@@ -6,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: flights
   cancel-in-progress: false
@@ -44,3 +46,20 @@ jobs:
           git add *.json
           git commit -qm "flights $(date -u +%FT%TZ)"
           git push -fq origin HEAD:data
+
+
+  next:
+    needs: copy
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Wait, then start the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STARTED: ${{ github.run_started_at }}
+        run: |
+          elapsed=$(( $(date -u +%s) - $(date -u -d "$STARTED" +%s) ))
+          wait=$(( 840 - elapsed )); [ $wait -lt 60 ] && wait=60
+          sleep $wait
+          gh workflow run flights.yml --repo "$GITHUB_REPOSITORY" --ref main
