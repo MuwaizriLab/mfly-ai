@@ -57,9 +57,6 @@ jobs:
       - name: Wait, then start the next run
         env:
           GH_TOKEN: ${{ github.token }}
-          STARTED: ${{ github.run_started_at }}
         run: |
-          elapsed=$(( $(date -u +%s) - $(date -u -d "$STARTED" +%s) ))
-          wait=$(( 840 - elapsed )); [ $wait -lt 60 ] && wait=60
-          sleep $wait
+          sleep 780
           gh workflow run flights.yml --repo "$GITHUB_REPOSITORY" --ref main
