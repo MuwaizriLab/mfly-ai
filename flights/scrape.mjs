@@ -8,6 +8,7 @@ const PAGES = { dep: 'departures', arr: 'arrivals' };
 const TIME = /^\d{1,2}:\d{2}$/;
 const FN = /^[A-Z0-9]{2,3}\s?\d{1,4}[A-Z]?$/;
 const TERM = /^T\s?\d$/i;
+const GATE_CODE = /^[A-Z]?\d{1,3}[A-Z]?$/;
 const GATE_WORDS = ['Gate', 'البوابة', 'بوابة'];
 const BELT_WORDS = ['Belt', 'Baggage', 'السير', 'سير', 'الحزام', 'سير الأمتعة'];
 
@@ -31,12 +32,15 @@ export function parseCard(lines) {
   for (let k = 0; k < tail.length; k++) {
     const s = tail[k];
     if (TERM.test(s) && !out.term) { out.term = s.replace(/\s/g, '').toUpperCase(); continue; }
+    if (TERM.test(s)) continue; // موقع ثاني للصالة يظهر بدل البوابة في الرحلات الملغاة
+    if (GATE_CODE.test(s) && !out.gate) { out.gate = s; continue; }
     const gw = GATE_WORDS.find(w => s === w || s.startsWith(w + ' '));
     if (gw) { out.gate = s === gw ? (tail[++k] || null) : s.slice(gw.length).trim(); continue; }
     const bw = BELT_WORDS.find(w => s === w || s.startsWith(w + ' '));
     if (bw) { out.belt = s === bw ? (tail[++k] || null) : s.slice(bw.length).trim(); continue; }
     left.push(s);
   }
+  if (out.gate && TERM.test(out.gate)) out.gate = null;
   out.status = left.join(' ') || null;
   return out;
 }
