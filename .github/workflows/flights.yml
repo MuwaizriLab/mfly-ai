@@ -1,0 +1,45 @@
+# ينسخ رحلات مطار الكويت كل 15 دقيقة لفرع data، والتطبيق mFLY يقرأها من هناك
+name: flights
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: flights
+  cancel-in-progress: false
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: flights
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: flights/package-lock.json
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-1.66.0
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: node scrape.mjs
+      - name: Publish data branch
+        run: |
+          mkdir -p /tmp/out && cp data/*.json /tmp/out/
+          git config user.name "mfly-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cd "$GITHUB_WORKSPACE"
+          git checkout --orphan data-tmp
+          git rm -rq --cached .
+          git clean -fdq -e node_modules
+          cp /tmp/out/*.json .
+          git add *.json
+          git commit -qm "flights $(date -u +%FT%TZ)"
+          git push -fq origin HEAD:data
